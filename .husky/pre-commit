@@ -1,0 +1,22 @@
+#!/usr/bin/env sh
+
+# Rule 1 (CLAUDE.md): the Supabase service_role key must never be exposed to
+# the browser, which means it must never live in a NEXT_PUBLIC_ variable.
+# This blocks the commit at the door rather than relying on code review.
+pattern='NEXT_PUBLIC_[A-Za-z0-9_]*SERVICE_ROLE'
+offenders=""
+
+for file in $(git diff --cached --name-only --diff-filter=ACM); do
+  if git show ":$file" 2>/dev/null | grep -Eq "$pattern"; then
+    offenders="$offenders $file"
+  fi
+done
+
+if [ -n "$offenders" ]; then
+  echo "Blocked: staged file(s) reference a NEXT_PUBLIC_*SERVICE_ROLE* variable name:"
+  for f in $offenders; do echo "  - $f"; done
+  echo "The service_role key must never be exposed to the browser (CLAUDE.md rule 1)."
+  exit 1
+fi
+
+npx lint-staged
